@@ -7,33 +7,43 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Send, Bot, User, Loader } from "lucide-react";
-// import { clientTools } from "@tanstack/ai-client";
-// import {
-//   getItemTool,
-//   listItemsTool,
-//   removeItemTool,
-//   setItemTool,
-// } from "./tools";
+import { clientTools } from "@tanstack/ai-client";
 
 import Markdown from "react-markdown";
 import "./markdown.css";
-
-// const tools = clientTools(
-//   getItemTool,
-//   setItemTool,
-//   removeItemTool,
-//   listItemsTool
-// );
+import { getItemDef, listItemsDef, removeItemDef, setItemDef } from "./tools";
 
 export function Chat() {
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, isLoading } = useChat({
-    connection: fetchServerSentEvents("/api/chat"),
-    // tools,
+  const getItemTool = getItemDef.client((key) =>
+    localStorage.getItem(String(key))
+  );
+
+  const setItemTool = setItemDef.client((args) => {
+    const { key, value } = args as { key: string; value: string };
+    localStorage.setItem(String(key), String(value));
   });
 
-  console.log(JSON.stringify(messages, null, 2));
+  const removeItemTool = removeItemDef.client((args) => {
+    const { key } = args as { key: string };
+    localStorage.removeItem(String(key));
+    return { saved: true };
+  });
+
+  const listItemsTool = listItemsDef.client(() => Object.keys(localStorage));
+
+  const tools = clientTools(
+    getItemTool,
+    setItemTool,
+    removeItemTool,
+    listItemsTool
+  );
+
+  const { messages, sendMessage, isLoading } = useChat({
+    connection: fetchServerSentEvents("/api/chat"),
+    tools,
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

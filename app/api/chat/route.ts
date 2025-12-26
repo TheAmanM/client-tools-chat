@@ -1,30 +1,31 @@
-// import {
-//   getItemDef,
-//   listItemsDef,
-//   removeItemDef,
-//   setItemDef,
-// } from "@/app/tools";
+import {
+  getItemDef,
+  listItemsDef,
+  removeItemDef,
+  setItemDef,
+} from "@/app/tools";
 import { chat, toServerSentEventsStream } from "@tanstack/ai";
-import { createOllamaChat } from "@tanstack/ai-ollama";
-import { createGeminiChat } from "@tanstack/ai-gemini";
-
-const adapter = createGeminiChat("gemini-2.5-pro", process.env.GEMINI_API_KEY!);
+import { geminiText } from "@tanstack/ai-gemini";
 
 export async function POST(request: Request) {
   const { messages, conversationId } = await request.json();
 
   try {
     // Create a streaming chat response
+    const abortController = new AbortController();
     const stream = chat({
-      adapter,
+      agentLoopStrategy: (state) => {
+        return state.iterationCount < 5;
+      },
+      adapter: geminiText("gemini-2.5-pro"),
       messages,
       conversationId,
-      // tools: [getItemDef, removeItemDef, setItemDef, listItemsDef],
+      tools: [getItemDef, removeItemDef, setItemDef, listItemsDef],
+      abortController,
     });
 
     // Convert stream to HTTP response
-    const readableStream = toServerSentEventsStream(stream);
-
+    const readableStream = toServerSentEventsStream(stream, abortController);
     return new Response(readableStream, {
       headers: {
         "Content-Type": "text/event-stream",
