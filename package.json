@@ -13,6 +13,7 @@
     "@radix-ui/react-slot": "^1.2.4",
     "@tanstack/ai": "^0.2.0",
     "@tanstack/ai-gemini": "^0.2.0",
+    "@tanstack/ai-ollama": "^0.2.0",
     "@tanstack/ai-react": "^0.2.0",
     "@tanstack/react-query": "^5.90.12",
     "class-variance-authority": "^0.7.1",
@@ -21,6 +22,7 @@
     "next": "16.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "react-markdown": "^10.1.0",
     "tailwind-merge": "^3.4.0",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^4.2.1"

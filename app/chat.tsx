@@ -6,19 +6,39 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Send, Bot, User } from "lucide-react";
+import { Send, Bot, User, Loader } from "lucide-react";
+// import { clientTools } from "@tanstack/ai-client";
+// import {
+//   getItemTool,
+//   listItemsTool,
+//   removeItemTool,
+//   setItemTool,
+// } from "./tools";
+
+import Markdown from "react-markdown";
+import "./markdown.css";
+
+// const tools = clientTools(
+//   getItemTool,
+//   setItemTool,
+//   removeItemTool,
+//   listItemsTool
+// );
 
 export function Chat() {
   const [input, setInput] = useState("");
 
   const { messages, sendMessage, isLoading } = useChat({
     connection: fetchServerSentEvents("/api/chat"),
+    // tools,
   });
+
+  console.log(JSON.stringify(messages, null, 2));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (input.trim() && !isLoading) {
-      sendMessage({ content: input });
+      sendMessage(input);
       setInput("");
     }
   };
@@ -54,21 +74,59 @@ export function Chat() {
               >
                 <CardContent className="p-4">
                   {message.parts.map((part, idx) => {
-                    if (part.type === "thinking") {
-                      return (
-                        <div
-                          key={idx}
-                          className="text-sm text-muted-foreground italic mb-2"
-                        >
-                          <Bot className="inline-block mr-2 animate-spin" />
-                          Thinking...
-                        </div>
-                      );
+                    switch (part.type) {
+                      case "thinking":
+                        return (
+                          <div
+                            key={idx}
+                            className="text-sm text-muted-foreground italic mb-2"
+                          >
+                            <Bot className="inline-block mr-2 animate-spin" />
+                            Thinking... {part.content}
+                          </div>
+                        );
+                      case "text":
+                        return (
+                          <div className="markdown" key={idx}>
+                            <Markdown>{part.content}</Markdown>
+                          </div>
+                        );
+                      case "tool-call":
+                        return (
+                          <div
+                            key={idx}
+                            className="bg-gray-200 dark:bg-gray-800 p-2 rounded-md"
+                          >
+                            <p className="font-bold">Tool Call: {part.name}</p>
+                            <pre className="text-xs">
+                              <code>
+                                {JSON.stringify(part.arguments, null, 2)}
+                              </code>
+                            </pre>
+                          </div>
+                        );
+                      case "tool-result":
+                        return (
+                          <div
+                            key={idx}
+                            className="bg-gray-200 dark:bg-gray-800 p-2 rounded-md"
+                          >
+                            <p className="font-bold">
+                              Tool Result: {part.state}
+                            </p>
+                            <pre className="text-xs">
+                              <code>{part.content}</code>
+                            </pre>
+                            {part.error && (
+                              <pre className="text-xs text-red-500">
+                                <code>{part.error}</code>
+                              </pre>
+                            )}
+                          </div>
+                        );
+                      default:
+                        return null;
                     }
-                    if (part.type === "text") {
-                      return <div key={idx}>{part.content}</div>;
-                    }
-                    return null;
                   })}
                 </CardContent>
               </Card>
@@ -81,6 +139,11 @@ export function Chat() {
               )}
             </div>
           ))}
+          {isLoading && (
+            <div className="flex items-center justify-center">
+              <Loader className="animate-spin" />
+            </div>
+          )}
         </div>
       </main>
 
@@ -94,10 +157,7 @@ export function Chat() {
             className="flex-1"
             disabled={isLoading}
           />
-          <Button
-            type="submit"
-            disabled={!input.trim() || isLoading}
-          >
+          <Button type="submit" disabled={!input.trim() || isLoading}>
             <Send className="mr-2 h-4 w-4" />
             Send
           </Button>

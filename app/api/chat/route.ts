@@ -5,7 +5,10 @@
 //   setItemDef,
 // } from "@/app/tools";
 import { chat, toServerSentEventsStream } from "@tanstack/ai";
-import { geminiText } from "@tanstack/ai-gemini";
+import { createOllamaChat } from "@tanstack/ai-ollama";
+import { createGeminiChat } from "@tanstack/ai-gemini";
+
+const adapter = createGeminiChat("gemini-2.5-pro", process.env.GEMINI_API_KEY!);
 
 export async function POST(request: Request) {
   const { messages, conversationId } = await request.json();
@@ -13,7 +16,7 @@ export async function POST(request: Request) {
   try {
     // Create a streaming chat response
     const stream = chat({
-      adapter: geminiText("gemini-2.5-flash"),
+      adapter,
       messages,
       conversationId,
       // tools: [getItemDef, removeItemDef, setItemDef, listItemsDef],

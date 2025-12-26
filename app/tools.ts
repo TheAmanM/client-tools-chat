@@ -35,12 +35,13 @@ export const removeItemDef = toolDefinition({
   inputSchema: z.object({
     key: z.string(),
   }),
-  outputSchema: z.void(),
+  outputSchema: z.object({ saved: z.boolean() }),
 });
 
 export const removeItemTool = removeItemDef.client((args) => {
   const { key } = args as { key: string };
   localStorage.removeItem(String(key));
+  return { saved: true };
 });
 
 export const listItemsDef = toolDefinition({
