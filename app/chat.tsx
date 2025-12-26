@@ -94,7 +94,7 @@ export function Chat() {
   };
 
   return (
-    <div className="flex flex-col h-dvh bg-background text-foreground">
+    <div className="flex flex-col h-full bg-background text-foreground">
       <header className="p-4 border-b bg-card">
         <h1 className="text-2xl font-bold">LocalChat</h1>
       </header>
