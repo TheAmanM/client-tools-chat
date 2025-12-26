@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Send, Bot, User, Loader } from "lucide-react";
 import Markdown from "react-markdown";
 import "./markdown.css";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
@@ -79,6 +79,12 @@ export function Chat() {
   const [input, setInput] = useState("");
   const isLoading = status !== "ready";
 
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (input.trim()) {
@@ -88,13 +94,13 @@ export function Chat() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground">
+    <div className="flex flex-col h-dvh bg-background text-foreground">
       <header className="p-4 border-b bg-card">
         <h1 className="text-2xl font-bold">LocalChat</h1>
       </header>
 
       <main className="flex-1 overflow-y-auto p-4">
-        <div className="grid gap-4 max-w-5xls mx-auto">
+        <div className="grid gap-4 max-w-5xl mx-auto">
           {messages.map((message) => (
             <div
               key={message.id}
@@ -110,7 +116,7 @@ export function Chat() {
                 </Avatar>
               )}
               <Card
-                className={`max-w-xl ${
+                className={`max-w-xs md:max-w-md lg:max-w-xl ${
                   message.role === "assistant"
                     ? "bg-secondary text-secondary-foreground"
                     : "bg-primary text-primary-foreground"
@@ -256,6 +262,7 @@ export function Chat() {
               <Loader className="animate-spin" />
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
       </main>
 
