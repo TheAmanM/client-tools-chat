@@ -1,54 +1,88 @@
 "use client";
 
-import { useState } from "react";
-import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
+import { useChat } from "@ai-sdk/react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Send, Bot, User, Loader } from "lucide-react";
-import { clientTools } from "@tanstack/ai-client";
-
 import Markdown from "react-markdown";
 import "./markdown.css";
-import { getItemDef, listItemsDef, removeItemDef, setItemDef } from "./tools";
+import { useState } from "react";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+} from "ai";
+import {
+  getItemExecute,
+  listItemsExecute,
+  removeItemExecute,
+  setItemExecute,
+} from "./tools";
 
 export function Chat() {
+  const { messages, sendMessage, status, addToolOutput } = useChat({
+    transport: new DefaultChatTransport({
+      api: "/api/chat",
+    }),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    async onToolCall({ toolCall }) {
+      if (toolCall.dynamic) {
+        return;
+      }
+
+      console.log(JSON.stringify(toolCall, null, 2));
+
+      switch (toolCall.toolName) {
+        case "getItem": {
+          addToolOutput({
+            tool: "getItem",
+            toolCallId: toolCall.toolCallId,
+            output: getItemExecute({ key: String(toolCall.input) }),
+          });
+          break;
+        }
+        case "setItem": {
+          const { key, value } = toolCall.input as {
+            key: string;
+            value: string;
+          };
+          addToolOutput({
+            tool: "setItem",
+            toolCallId: toolCall.toolCallId,
+            output: setItemExecute({ key, value }),
+          });
+          break;
+        }
+        case "removeItem": {
+          addToolOutput({
+            tool: "removeItem",
+            toolCallId: toolCall.toolCallId,
+            output: removeItemExecute({
+              key: String((toolCall.input as { key: string }).key),
+            }),
+          });
+          break;
+        }
+        case "listItems": {
+          addToolOutput({
+            tool: "listItems",
+            toolCallId: toolCall.toolCallId,
+            output: listItemsExecute(),
+          });
+          break;
+        }
+      }
+    },
+  });
+
   const [input, setInput] = useState("");
-
-  const getItemTool = getItemDef.client((key) =>
-    localStorage.getItem(String(key))
-  );
-
-  const setItemTool = setItemDef.client((args) => {
-    const { key, value } = args as { key: string; value: string };
-    localStorage.setItem(String(key), String(value));
-  });
-
-  const removeItemTool = removeItemDef.client((args) => {
-    const { key } = args as { key: string };
-    localStorage.removeItem(String(key));
-    return { saved: true };
-  });
-
-  const listItemsTool = listItemsDef.client(() => Object.keys(localStorage));
-
-  const tools = clientTools(
-    getItemTool,
-    setItemTool,
-    removeItemTool,
-    listItemsTool
-  );
-
-  const { messages, sendMessage, isLoading } = useChat({
-    connection: fetchServerSentEvents("/api/chat"),
-    tools,
-  });
+  const isLoading = status !== "ready";
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (input.trim() && !isLoading) {
-      sendMessage(input);
+    if (input.trim()) {
+      sendMessage({ text: input });
       setInput("");
     }
   };
@@ -56,11 +90,11 @@ export function Chat() {
   return (
     <div className="flex flex-col h-screen bg-background text-foreground">
       <header className="p-4 border-b bg-card">
-        <h1 className="text-2xl font-bold">Bento Chat</h1>
+        <h1 className="text-2xl font-bold">LocalChat</h1>
       </header>
 
       <main className="flex-1 overflow-y-auto p-4">
-        <div className="grid gap-4">
+        <div className="grid gap-4 max-w-5xls mx-auto">
           {messages.map((message) => (
             <div
               key={message.id}
@@ -76,64 +110,132 @@ export function Chat() {
                 </Avatar>
               )}
               <Card
-                className={`max-w-lg ${
+                className={`max-w-xl ${
                   message.role === "assistant"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-secondary-foreground"
+                    ? "bg-secondary text-secondary-foreground"
+                    : "bg-primary text-primary-foreground"
                 }`}
               >
-                <CardContent className="p-4">
-                  {message.parts.map((part, idx) => {
+                <CardContent className="p-4 flex flex-col gap-4">
+                  {message.parts.map((part, index) => {
                     switch (part.type) {
-                      case "thinking":
-                        return (
-                          <div
-                            key={idx}
-                            className="text-sm text-muted-foreground italic mb-2"
-                          >
-                            <Bot className="inline-block mr-2 animate-spin" />
-                            Thinking... {part.content}
-                          </div>
-                        );
                       case "text":
                         return (
-                          <div className="markdown" key={idx}>
-                            <Markdown>{part.content}</Markdown>
+                          <div
+                            key={index}
+                            className={`markdown ${
+                              message.role === "assistant"
+                                ? "text-secondary-foreground"
+                                : "text-primary-foreground"
+                            }`}
+                          >
+                            <Markdown>{part.text}</Markdown>
                           </div>
                         );
-                      case "tool-call":
+                      case "tool-getItem":
+                      case "tool-setItem":
+                      case "tool-removeItem":
+                      case "tool-listItems": {
+                        const callId = part.toolCallId;
                         return (
                           <div
-                            key={idx}
-                            className="bg-gray-200 dark:bg-gray-800 p-2 rounded-md"
+                            key={callId}
+                            className="bg-popover/40 text-popover-foreground p-4 rounded-lg flex flex-col gap-2"
                           >
-                            <p className="font-bold">Tool Call: {part.name}</p>
-                            <pre className="text-xs">
-                              <code>
-                                {JSON.stringify(part.arguments, null, 2)}
-                              </code>
+                            <p className="font-bold">Tool Name:</p>
+                            <pre className="text-xs mb-4">
+                              <code>{part.title}</code>
                             </pre>
-                          </div>
-                        );
-                      case "tool-result":
-                        return (
-                          <div
-                            key={idx}
-                            className="bg-gray-200 dark:bg-gray-800 p-2 rounded-md"
-                          >
-                            <p className="font-bold">
-                              Tool Result: {part.state}
-                            </p>
-                            <pre className="text-xs">
-                              <code>{part.content}</code>
+                            <p className="font-bold">Tool Parameters:</p>
+                            <pre className="text-xs mb-4">
+                              <code>{JSON.stringify(part.input, null, 2)}</code>
                             </pre>
-                            {part.error && (
-                              <pre className="text-xs text-red-500">
-                                <code>{part.error}</code>
-                              </pre>
+                            {part.state === "output-available" && (
+                              <>
+                                <p className="font-bold mt-2">Tool Result:</p>
+                                <pre className="text-xs">
+                                  <code>
+                                    {JSON.stringify(part.output, null, 2)}
+                                  </code>
+                                </pre>
+                              </>
+                            )}
+                            {part.state === "output-error" && (
+                              <>
+                                <p className="font-bold mt-2">Tool Error:</p>
+                                <pre className="text-xs text-red-500">
+                                  <code>{part.errorText}</code>
+                                </pre>
+                              </>
                             )}
                           </div>
                         );
+                      }
+                      case "tool-askForPermission": {
+                        const callId = part.toolCallId;
+                        switch (part.state) {
+                          case "input-streaming":
+                            return (
+                              <div key={callId}>
+                                Loading confirmation request...
+                              </div>
+                            );
+                          case "input-available":
+                            return (
+                              <div key={callId}>
+                                {(part.input as { message: string }).message}
+
+                                <div className="flex gap-2 mt-2 *:w-xs">
+                                  <Button
+                                    onClick={() =>
+                                      addToolOutput({
+                                        tool: "askForConfirmation",
+                                        toolCallId: callId,
+                                        output: "YES",
+                                      })
+                                    }
+                                  >
+                                    Yes
+                                  </Button>
+                                  <Button
+                                    onClick={() =>
+                                      addToolOutput({
+                                        tool: "askForConfirmation",
+                                        toolCallId: callId,
+                                        output: "NO",
+                                      })
+                                    }
+                                  >
+                                    No
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          case "output-available":
+                            return (
+                              <div key={callId} className="mb-2">
+                                <p className="mb-2">
+                                  {(part.input as { message: string }).message}
+                                </p>
+                                {/* Permission granted:{" "} */}
+                                {String(part.output) === "YES" ? (
+                                  <span className="bg-green-500 px-2 py-1 rounded-full text-white text-sm">
+                                    Granted
+                                  </span>
+                                ) : (
+                                  <span className="bg-red-500 px-2 py-1 rounded-full text-white text-sm">
+                                    Denied
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          case "output-error":
+                            return (
+                              <div key={callId}>Error: {part.errorText}</div>
+                            );
+                        }
+                        break;
+                      }
                       default:
                         return null;
                     }
@@ -160,7 +262,6 @@ export function Chat() {
       <footer className="p-4 border-t bg-card">
         <form onSubmit={handleSubmit} className="flex gap-2">
           <Input
-            type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type a message..."

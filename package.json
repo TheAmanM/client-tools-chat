@@ -9,13 +9,15 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ai-sdk/google": "^3.0.1",
+    "@ai-sdk/react": "^3.0.3",
     "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-slot": "^1.2.4",
     "@tanstack/ai": "^0.2.0",
     "@tanstack/ai-gemini": "^0.2.0",
     "@tanstack/ai-ollama": "^0.2.0",
     "@tanstack/ai-react": "^0.2.0",
-    "@tanstack/react-query": "^5.90.12",
+    "ai": "^6.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.562.0",
@@ -30,7 +32,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@tanstack/react-ai-devtools": "^0.1.1",
-    "@tanstack/react-query-devtools": "^5.91.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

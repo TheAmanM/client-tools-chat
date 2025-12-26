@@ -1,47 +1,32 @@
+import { convertToModelMessages, streamText } from "ai";
+import { google } from "@ai-sdk/google";
 import {
-  getItemDef,
-  listItemsDef,
-  removeItemDef,
-  setItemDef,
+  getItem,
+  listItems,
+  removeItem,
+  setItem,
+  askForPermission,
 } from "@/app/tools";
-import { chat, toServerSentEventsStream } from "@tanstack/ai";
-import { geminiText } from "@tanstack/ai-gemini";
 
-export async function POST(request: Request) {
-  const { messages, conversationId } = await request.json();
+const system = `
+You are an assistant that can read and write to the user's localStorage using the provided tools. Always ask for permission before removing any item from localStorage. Whenever you list items, make sure to list it in bullet points.
+`;
 
-  try {
-    // Create a streaming chat response
-    const abortController = new AbortController();
-    const stream = chat({
-      agentLoopStrategy: (state) => {
-        return state.iterationCount < 5;
-      },
-      adapter: geminiText("gemini-2.5-pro"),
-      messages,
-      conversationId,
-      tools: [getItemDef, removeItemDef, setItemDef, listItemsDef],
-      abortController,
-    });
+export async function POST(req: Request) {
+  const { messages } = await req.json();
 
-    // Convert stream to HTTP response
-    const readableStream = toServerSentEventsStream(stream, abortController);
-    return new Response(readableStream, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
-      },
-    });
-  } catch (error) {
-    return new Response(
-      JSON.stringify({
-        error: error instanceof Error ? error.message : "An error occurred",
-      }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      }
-    );
-  }
+  const result = streamText({
+    system,
+    model: google("gemini-2.5-flash"),
+    messages: await convertToModelMessages(messages),
+    tools: {
+      getItem,
+      setItem,
+      removeItem,
+      listItems,
+      askForPermission,
+    },
+  });
+
+  return result.toUIMessageStreamResponse();
 }
